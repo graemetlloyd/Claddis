@@ -79,6 +79,11 @@ safe_taxonomic_reinsertion <- function(input_filename, output_filename, str_taxa
 
   # Add some data checks!!!!!
 
+  # Subfunction to replace a tip name in a Newick string only where the whole name matches (i.e., not where it is part of a longer name):
+  replace_tip <- function(tip_name, replacement, newick_text) {
+    gsub(pattern = paste("(?<=[(,])\\Q", tip_name, "\\E(?=[),:;\\[])", sep = ""), replacement = replacement, x = newick_text, perl = TRUE)
+  }
+
   # Ensure str taxa is formatted as characters:
   str_taxa <- cbind(junior = as.character(str_taxa[, "junior"]), senior = as.character(str_taxa[, "senior"]), rule = as.character(str_taxa[, "rule"]))
 
@@ -89,7 +94,7 @@ safe_taxonomic_reinsertion <- function(input_filename, output_filename, str_taxa
   raw_text <- gsub(pattern = " ", replacement = "", x = raw_text)
 
   # Re-sort str list by Junior taxon:
-  str_taxa <- str_taxa[order(str_taxa[, "junior"]), ]
+  str_taxa <- str_taxa[order(str_taxa[, "junior"]), , drop = FALSE]
 
   # Find number of seniors for each junior:
   junior_names_and_numbers <- rle(as.character(str_taxa[, "junior"]))
@@ -107,11 +112,11 @@ safe_taxonomic_reinsertion <- function(input_filename, output_filename, str_taxa
     for (i in 1:length(x = single_position_taxa)) {
 
       # Reinsert into tree next to its senior:
-      raw_text <- gsub(pattern = str_taxa[match(single_position_taxa[i], str_taxa[, "junior"]), "senior"], replacement = paste("(", paste(str_taxa[match(single_position_taxa[i], str_taxa[, "junior"]), c("junior", "senior")], collapse = ","), ")", sep = ""), x = raw_text)
+      raw_text <- replace_tip(tip_name = str_taxa[match(single_position_taxa[i], str_taxa[, "junior"]), "senior"], replacement = paste("(", paste(str_taxa[match(single_position_taxa[i], str_taxa[, "junior"]), c("junior", "senior")], collapse = ","), ")", sep = ""), newick_text = raw_text)
     }
 
     # Remove single replacement taxa from str list:
-    str_taxa <- str_taxa[-match(single_position_taxa, str_taxa[, "junior"]), ]
+    str_taxa <- str_taxa[-match(single_position_taxa, str_taxa[, "junior"]), , drop = FALSE]
 
     # Update names and numbers now taxa have been removed:
     junior_names_and_numbers <- rle(as.character(sort(x = str_taxa[, "junior"])))
@@ -155,7 +160,7 @@ safe_taxonomic_reinsertion <- function(input_filename, output_filename, str_taxa
         senior_taxon <- taxon_seniors[grep(TRUE, is.na(match(taxon_seniors, str_taxa[, "junior"])))]
 
         # Replace senior with all juniors in polytomy:
-        raw_text <- gsub(pattern = senior_taxon, replacement = paste("(", paste(sort(x = c(taxon_name, taxon_seniors)), collapse = ","), ")", sep = ""), x = raw_text)
+        raw_text <- replace_tip(tip_name = senior_taxon, replacement = paste("(", paste(sort(x = c(taxon_name, taxon_seniors)), collapse = ","), ")", sep = ""), newick_text = raw_text)
 
         # Remove taxa just dealt with from multiple_position_taxa:
         multiple_position_taxa <- multiple_position_taxa[-sort(x = match(c(taxon_name, taxon_seniors), multiple_position_taxa))]
@@ -185,7 +190,7 @@ safe_taxonomic_reinsertion <- function(input_filename, output_filename, str_taxa
         taxon_seniors <- sample(str_taxa[grep(TRUE, str_taxa[, "junior"] == junior_taxon), "senior"], length(x = raw_text), replace = TRUE)
 
         # Remove junior from str list:
-        str_taxa <- str_taxa[-grep(TRUE, str_taxa[, "junior"] == junior_taxon), ]
+        str_taxa <- str_taxa[-grep(TRUE, str_taxa[, "junior"] == junior_taxon), , drop = FALSE]
 
         # Make replacements:
         replacements <- paste("(", paste(junior_taxon, taxon_seniors, sep = ","), ")", sep = "")
@@ -193,25 +198,8 @@ safe_taxonomic_reinsertion <- function(input_filename, output_filename, str_taxa
         # For each tree:
         for (j in 1:length(x = raw_text)) {
 
-          # Isolate tree:
-          newick_string <- raw_text[j]
-
-          # Case if senior ends in a parenthesis:
-          if (length(x = grep(paste(taxon_seniors[j], ")", sep = ""), newick_string)) > 0) {
-
-            # Replace senior with combination of junior and senior:
-            newick_string <- gsub(pattern = paste(taxon_seniors[j], ")", sep = ""), replacement = paste(replacements[j], ")", sep = ""), x = newick_string)
-          }
-
-          # Case if senior ends in a comma:
-          if (length(x = grep(paste(taxon_seniors[j], ",", sep = ""), newick_string)) > 0) {
-
-            # Replace senior with combination of junior and senior:
-            newick_string <- gsub(pattern = paste(taxon_seniors[j], ",", sep = ""), replacement = paste(replacements[j], ",", sep = ""), x = newick_string)
-          }
-
-          # Update tree raw_text:
-          raw_text[j] <- newick_string
+          # Replace senior with combination of junior and senior:
+          raw_text[j] <- replace_tip(tip_name = taxon_seniors[j], replacement = replacements[j], newick_text = raw_text[j])
         }
       }
 
