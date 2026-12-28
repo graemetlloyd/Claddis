@@ -1,6 +1,7 @@
 Version - 0.7.1 - 2026-01-XX
 
 - Fixed bug where ordered characters were not appearing as such in TNT output.
+- Fixed bug where safe_taxonomic_reinsertion could match part of a longer taxon name, failed with a single row table, or skipped taxa with branch lengths under the random option.
 - Refactored make_labels to be recursive, use all shortest length labels before adding longer labels and allowing case option.
 
 Version - 0.7.0 - 2024-09-01
